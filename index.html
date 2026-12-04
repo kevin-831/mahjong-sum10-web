@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d3626">
+<title>麻将凑十消消乐</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100dvh;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+    color: #eaf5ef;
+    background:
+      radial-gradient(1200px 620px at 50% -12%, #1e7050 0%, rgba(30,112,80,0) 62%),
+      radial-gradient(900px 460px at 50% 112%, #08291e 0%, rgba(8,41,30,0) 62%),
+      #0d3626;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+
+  /* ---------- 顶部数值 ---------- */
+  #bar {
+    display: flex;
+    gap: 5px;
+    padding: 8px 10px 4px;
+    align-items: stretch;
+  }
+  .stat {
+    flex: 1 1 0;
+    text-align: center;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    padding: 4px 2px 3px;
+    min-width: 0;
+  }
+  .stat b {
+    display: block;
+    font-size: 16px;
+    line-height: 1.15;
+    color: #ffd76e;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .3px;
+  }
+  .stat span {
+    display: block;
+    font-size: 10px;
+    opacity: .6;
+    line-height: 1.3;
+  }
+
+  /* ---------- 牌阵 ---------- */
+  #boardWrap {
+    flex: 0 0 auto;
+    padding: 6px 0 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  #board {
+    display: grid;
+    grid-template-columns: repeat(14, minmax(0, 1fr));
+    gap: 2px;
+    width: 100%;
+    max-width: min(1180px, calc((100dvh - 232px) * 1.49));
+    min-width: 316px;
+    margin: 0 auto;
+    padding: 0 7px;
+    align-content: start;
+  }
+
+  .cell {
+    position: relative;
+    aspect-ratio: 212 / 332;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.035);
+    transition: transform .12s ease, box-shadow .12s ease;
+  }
+  .cell img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: fill;
+    border-radius: 3px;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+  .cell.back img { filter: brightness(.94); }
+  .cell.top { cursor: pointer; }
+  .cell.top img { box-shadow: 0 0 0 1px rgba(255, 215, 110, .35); }
+  .cell.hint { box-shadow: 0 0 0 2px #ffd76e, 0 0 10px rgba(255, 215, 110, .55); z-index: 2; }
+  .cell.sel { transform: translateY(-3px); }
+  .cell.sel img { box-shadow: 0 0 0 3px #ffd76e, 0 6px 12px rgba(0, 0, 0, .45); }
+  .cell.empty {
+    background: transparent;
+    border: 1px dashed rgba(255, 255, 255, .15);
+  }
+  .cell.place {
+    border: 1px dashed #ffd76e;
+    background: rgba(255, 215, 110, .1);
+    animation: pulse 1.6s ease-in-out infinite;
+    cursor: pointer;
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255, 215, 110, .35); }
+    50% { box-shadow: 0 0 0 3px rgba(255, 215, 110, .12); }
+  }
+
+  /* ---------- 底部操作区 ---------- */
+  #foot {
+    margin-top: auto;
+    padding: 8px 10px calc(10px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    background: linear-gradient(0deg, rgba(0, 0, 0, .28), rgba(0, 0, 0, 0));
+  }
+  #handWrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px 4px 4px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, .22);
+    border: 1px solid rgba(255, 215, 110, .22);
+    min-height: 54px;
+  }
+  #handWrap.off { opacity: .4; }
+  #handImg {
+    width: 34px;
+    height: 53px;
+    border-radius: 4px;
+    object-fit: fill;
+    display: none;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .5);
+  }
+  #handTip {
+    font-size: 11px;
+    line-height: 1.35;
+    max-width: 108px;
+    opacity: .8;
+  }
+  .btns {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+  }
+  button {
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    border: 0;
+    border-radius: 10px;
+    padding: 11px 16px;
+    color: #2b1d00;
+    background: linear-gradient(180deg, #ffe08a, #f2b93c);
+    box-shadow: 0 3px 0 #a97b16, 0 4px 10px rgba(0, 0, 0, .35);
+    cursor: pointer;
+    transition: transform .08s ease, filter .15s ease;
+  }
+  button:active { transform: translateY(2px); box-shadow: 0 1px 0 #a97b16; }
+  button.ghost {
+    background: rgba(255, 255, 255, .12);
+    color: #eaf5ef;
+    box-shadow: none;
+    border: 1px solid rgba(255, 255, 255, .18);
+  }
+  button.ghost:active { transform: translateY(1px); }
+  button:disabled {
+    filter: grayscale(.85) brightness(.7);
+    box-shadow: none;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  /* ---------- 提示条 ---------- */
+  #toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(96px + env(safe-area-inset-bottom));
+    transform: translate(-50%, 12px);
+    background: rgba(8, 30, 22, .94);
+    border: 1px solid rgba(255, 215, 110, .3);
+    color: #ffe9b0;
+    padding: 9px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s ease, transform .2s ease;
+    z-index: 40;
+    max-width: 84vw;
+    text-align: center;
+  }
+  #toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ---------- 弹窗 ---------- */
+  .modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(3, 16, 12, .78);
+    backdrop-filter: blur(3px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 60;
+  }
+  .modal.on { display: flex; }
+  .card {
+    width: 100%;
+    max-width: 400px;
+    max-height: 82dvh;
+    overflow-y: auto;
+    background: linear-gradient(180deg, #14523c, #0d3626);
+    border: 1px solid rgba(255, 215, 110, .28);
+    border-radius: 18px;
+    padding: 20px 18px 16px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, .55);
+  }
+  .card h2 {
+    margin: 0 0 4px;
+    font-size: 19px;
+    color: #ffd76e;
+    text-align: center;
+  }
+  .card .big {
+    text-align: center;
+    font-size: 40px;
+    font-weight: 800;
+    margin: 6px 0 2px;
+    font-variant-numeric: tabular-nums;
+  }
+  .card p {
+    font-size: 13px;
+    line-height: 1.7;
+    margin: 6px 0;
+    opacity: .92;
+  }
+  .card .rules { font-size: 12.5px; line-height: 1.75; }
+  .card .rules b { color: #ffd76e; font-weight: 700; }
+  .card .actions { display: flex; gap: 10px; margin-top: 16px; }
+  .card .actions button { flex: 1; }
+  .muted { opacity: .6; font-size: 11.5px; text-align: center; }
+
+  @media (max-width: 430px) {
+    .stat b { font-size: 15px; }
+    #handTip { max-width: 78px; }
+    button { padding: 10px 13px; font-size: 13px; }
+    #board { max-width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<div id="bar">
+  <div class="stat"><b id="sScore">0</b><span>得分</span></div>
+  <div class="stat"><b id="sPairs">0</b><span>已消对</span></div>
+  <div class="stat"><b id="sPile">28</b><span>牌堆</span></div>
+  <div class="stat"><b id="sLeft">112</b><span>余牌</span></div>
+  <div class="stat"><b id="sBest">—</b><span>最佳</span></div>
+</div>
+
+<div id="boardWrap"><div id="board"></div></div>
+
+<div id="foot">
+  <div id="handWrap" class="off">
+    <img id="handImg" alt="">
+    <div id="handTip">没有手牌</div>
+  </div>
+  <div class="btns">
+    <button id="btnDraw" disabled>摸牌</button>
+    <button id="btnNew" class="ghost">新局</button>
+    <button id="btnRules" class="ghost">规则</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<div class="modal" id="resultModal">
+  <div class="card">
+    <h2 id="rTitle">本局结束</h2>
+    <div class="big" id="rScore">0</div>
+    <p class="muted" id="rDesc"></p>
+    <div class="actions">
+      <button id="rNew">再来一局</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="rulesModal">
+  <div class="card">
+    <h2>玩法规则</h2>
+    <div class="rules">
+      <p><b>牌组</b>：万、条、筒 1~9 各 4 张（108 张）+ 红中 4 张，共 <b>112</b> 张。</p>
+      <p><b>牌阵</b>：84 张铺成 6 行 × 14 列，第一行明牌，其余五行暗牌；剩余 28 张作摸牌堆。</p>
+      <p><b>配对</b>：同一花色且点数之和为 10 才能配（1+9、2+8、3+7、4+6、5+5）；红中只能配红中。</p>
+      <p><b>限制</b>：只能点每一列<b>最上面那张明牌</b>。配对消除后，该列下一张自动翻开。</p>
+      <p><b>摸牌</b>：手上没牌时可随时摸一张。摸到能配的，点对应明牌消掉；配不上的，点一个<b>空位</b>放进去（一列可以叠多张明牌）。</p>
+      <p><b>胜负</b>：全部消完通关 +100 分；手牌无处可放即负；牌堆摸完但仍有牌消不掉，也判负，按未翻开的牌数计负分。</p>
+      <p class="muted">进度自动保存在本机，下次打开可继续。</p>
+    </div>
+    <div class="actions"><button id="rulesOk">知道了</button></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* ===================== 规则引擎（与小程序版一致） ===================== */
+var G = (function () {
+  var COLS = 14, ROWS = 6, TOTAL = 112;
+  var SUITS = [
+    { key: 'wan', label: '万', color: '#c0392b' },
+    { key: 'tiao', label: '条', color: '#18864b' },
+    { key: 'tong', label: '筒', color: '#1b6fb3' }
+  ];
+
+  function shuffle(list, rng) {
+    var random = typeof rng === 'function' ? rng : Math.random;
+    for (var i = list.length - 1; i > 0; i--) {
+      var j = Math.floor(random() * (i + 1));
+      var t = list[i]; list[i] = list[j]; list[j] = t;
+    }
+    return list;
+  }
+
+  function createDeck() {
+    var deck = [], seq = 0, s, r, c;
+    for (s = 0; s < SUITS.length; s++) {
+      for (r = 1; r <= 9; r++) {
+        for (c = 0; c < 4; c++) deck.push({ id: 't' + (seq++), suit: SUITS[s].key, rank: r, faceUp: false });
+      }
+    }
+    for (c = 0; c < 4; c++) deck.push({ id: 't' + (seq++), suit: 'hong', rank: 0, faceUp: false });
+    return deck;
+  }
+
+  function createGame() {
+    var deck = shuffle(createDeck(), Math.random);
+    var columns = [], cursor = 0, col, row;
+    for (col = 0; col < COLS; col++) {
+      var cells = [];
+      for (row = 0; row < ROWS; row++) {
+        var tile = deck[cursor++];
+        tile.faceUp = (row === 0);
+        cells.push(tile);
+      }
+      columns.push(cells);
+    }
+    var pile = deck.slice(cursor);
+    for (var i = 0; i < pile.length; i++) pile[i].faceUp = false;
+    return { columns: columns, pile: pile, hand: null, pairs: 0, removed: 0, status: 'playing', score: 0 };
+  }
+
+  function isValidGame(g) {
+    if (!g || !Array.isArray(g.columns) || g.columns.length !== COLS) return false;
+    if (!Array.isArray(g.pile)) return false;
+    for (var i = 0; i < COLS; i++) {
+      if (!Array.isArray(g.columns[i]) || g.columns[i].length !== ROWS) return false;
+    }
+    return typeof g.removed === 'number' && typeof g.pairs === 'number';
+  }
+
+  function canMatch(a, b) {
+    if (!a || !b) return false;
+    if (a.suit === 'hong' && b.suit === 'hong') return true;
+    if (a.suit === 'hong' || b.suit === 'hong') return false;
+    return a.suit === b.suit && (a.rank + b.rank === 10);
+  }
+
+  function topIndex(cells) {
+    for (var i = 0; i < cells.length; i++) if (cells[i]) return i;
+    return -1;
+  }
+
+  function listTopTiles(g) {
+    var out = [];
+    for (var col = 0; col < g.columns.length; col++) {
+      var cells = g.columns[col];
+      var row = topIndex(cells);
+      if (row >= 0 && cells[row].faceUp) out.push({ col: col, row: row, tile: cells[row] });
+    }
+    return out;
+  }
+
+  function hasBoardPair(g) {
+    var tops = listTopTiles(g);
+    for (var i = 0; i < tops.length; i++) {
+      for (var j = i + 1; j < tops.length; j++) {
+        if (canMatch(tops[i].tile, tops[j].tile)) return true;
+      }
+    }
+    return false;
+  }
+
+  function canHandMatch(g) {
+    if (!g.hand) return false;
+    var tops = listTopTiles(g);
+    for (var i = 0; i < tops.length; i++) if (canMatch(g.hand, tops[i].tile)) return true;
+    return false;
+  }
+
+  function hasAnyMatch(g) { return hasBoardPair(g) || canHandMatch(g); }
+
+  function emptySlots(g) {
+    var out = [];
+    for (var col = 0; col < g.columns.length; col++) {
+      for (var row = 0; row < g.columns[col].length; row++) {
+        if (!g.columns[col][row]) out.push({ col: col, row: row });
+      }
+    }
+    return out;
+  }
+
+  function remainingBoardCount(g) {
+    var n = 0;
+    for (var col = 0; col < g.columns.length; col++) {
+      for (var row = 0; row < g.columns[col].length; row++) if (g.columns[col][row]) n++;
+    }
+    return n;
+  }
+
+  function pendingCount(g) {
+    var n = g.pile.length;
+    for (var col = 0; col < g.columns.length; col++) {
+      for (var row = 0; row < g.columns[col].length; row++) {
+        var t = g.columns[col][row];
+        if (t && !t.faceUp) n++;
+      }
+    }
+    return n;
+  }
+
+  function removeAt(g, col, row) {
+    var cells = g.columns[col];
+    if (!cells || !cells[row]) return false;
+    cells[row] = null;
+    g.removed++;
+    for (var i = row + 1; i < cells.length; i++) {
+      if (cells[i]) { cells[i].faceUp = true; break; }
+    }
+    return true;
+  }
+
+  function draw(g) {
+    if (!g.pile.length) return false;
+    var tile = g.pile.shift();
+    tile.faceUp = true;
+    g.hand = tile;
+    return true;
+  }
+
+  function placeHand(g, col, row) {
+    var cells = g.columns[col];
+    if (!g.hand || !cells || cells[row]) return false;
+    cells[row] = g.hand;
+    g.hand = null;
+    return true;
+  }
+
+  function consumeHand(g) {
+    if (!g.hand) return false;
+    g.hand = null;
+    g.removed++;
+    return true;
+  }
+
+  function checkEnd(g) {
+    if (g.status !== 'playing') return g.status;
+    if (g.removed >= TOTAL) {
+      g.status = 'win'; g.score = 100; return 'win';
+    }
+    if (g.hand && !canHandMatch(g) && emptySlots(g).length === 0 && !hasBoardPair(g)) {
+      var p1 = pendingCount(g);
+      if (p1 === 0) p1 = remainingBoardCount(g) + 1;
+      g.status = 'lose'; g.score = -p1; return 'lose';
+    }
+    if (g.pile.length === 0 && !hasAnyMatch(g) && remainingBoardCount(g) > 0) {
+      var p2 = pendingCount(g);
+      if (p2 === 0) p2 = remainingBoardCount(g) + (g.hand ? 1 : 0);
+      g.status = 'lose'; g.score = -p2; return 'lose';
+    }
+    return null;
+  }
+
+  return {
+    COLS: COLS, ROWS: ROWS, TOTAL: TOTAL,
+    createGame: createGame, isValidGame: isValidGame, canMatch: canMatch,
+    topIndex: topIndex, listTopTiles: listTopTiles, hasBoardPair: hasBoardPair,
+    canHandMatch: canHandMatch, hasAnyMatch: hasAnyMatch, emptySlots: emptySlots,
+    remainingBoardCount: remainingBoardCount, pendingCount: pendingCount,
+    removeAt: removeAt, draw: draw, placeHand: placeHand, consumeHand: consumeHand,
+    checkEnd: checkEnd
+  };
+})();
+
+/* ===================== 界面状态 ===================== */
+var SAVE_KEY = 'mj_sum10_save_v1';
+var BEST_KEY = 'mj_sum10_best_v1';
+
+var game = null;
+var selected = null;
+var finishedShown = false;
+var toastTimer = null;
+
+var el = {
+  board: document.getElementById('board'),
+  score: document.getElementById('sScore'),
+  pairs: document.getElementById('sPairs'),
+  pile: document.getElementById('sPile'),
+  left: document.getElementById('sLeft'),
+  best: document.getElementById('sBest'),
+  handWrap: document.getElementById('handWrap'),
+  handImg: document.getElementById('handImg'),
+  handTip: document.getElementById('handTip'),
+  btnDraw: document.getElementById('btnDraw'),
+  btnNew: document.getElementById('btnNew'),
+  btnRules: document.getElementById('btnRules'),
+  toast: document.getElementById('toast'),
+  resultModal: document.getElementById('resultModal'),
+  rulesModal: document.getElementById('rulesModal'),
+  rTitle: document.getElementById('rTitle'),
+  rScore: document.getElementById('rScore'),
+  rDesc: document.getElementById('rDesc'),
+  rNew: document.getElementById('rNew'),
+  rulesOk: document.getElementById('rulesOk')
+};
+
+function tileSrc(tile) {
+  if (!tile) return '';
+  if (tile.suit === 'hong') return 'tiles/hong.jpg';
+  return 'tiles/' + tile.suit + tile.rank + '.jpg';
+}
+
+function getBest() {
+  var v = Number(localStorage.getItem(BEST_KEY));
+  return isNaN(v) ? null : v;
+}
+function updateBest() {
+  var cur = getBest();
+  if (cur === null || game.score > cur) {
+    localStorage.setItem(BEST_KEY, String(game.score));
+  }
+}
+
+function save() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(game)); } catch (e) {}
+}
+function loadSave() {
+  try {
+    var raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    var o = JSON.parse(raw);
+    return G.isValidGame(o) ? o : null;
+  } catch (e) { return null; }
+}
+
+function toast(msg) {
+  if (!msg) return;
+  el.toast.textContent = msg;
+  el.toast.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.toast.classList.remove('on'); }, 1900);
+}
+
+/* ===================== 渲染 ===================== */
+function render() {
+  el.score.textContent = game.score;
+  el.pairs.textContent = game.pairs;
+  el.pile.textContent = game.pile.length;
+  var leftTotal = G.remainingBoardCount(game) + game.pile.length + (game.hand ? 1 : 0);
+  el.left.textContent = leftTotal;
+  var best = getBest();
+  el.best.textContent = best === null ? '—' : String(best);
+
+  // 手牌区
+  if (game.hand) {
+    el.handWrap.classList.remove('off');
+    el.handImg.src = tileSrc(game.hand);
+    el.handImg.style.display = 'block';
+    el.handTip.textContent = G.canHandMatch(game) ? '可配对，点明牌消掉' : '配不上，点空位放下';
+  } else {
+    el.handWrap.classList.add('off');
+    el.handImg.style.display = 'none';
+    el.handTip.textContent = game.pile.length ? '没有手牌' : '牌堆已空';
+  }
+
+  // 摸牌按钮
+  var canDraw = game.status === 'playing' && !game.hand && game.pile.length > 0;
+  el.btnDraw.disabled = !canDraw;
+
+  // 牌阵
+  var frag = document.createDocumentFragment();
+  var placeable = game.status === 'playing' && !!game.hand;
+  for (var row = 0; row < G.ROWS; row++) {
+    for (var col = 0; col < G.COLS; col++) {
+      var tile = game.columns[col][row];
+      var d = document.createElement('div');
+      d.className = 'cell';
+      d.dataset.col = col;
+      d.dataset.row = row;
+
+      if (!tile) {
+        d.className += ' empty';
+        if (placeable) d.className += ' place';
+      } else {
+        var img = document.createElement('img');
+        img.src = tile.faceUp ? tileSrc(tile) : 'tiles/back.jpg';
+        img.alt = '';
+        img.draggable = false;
+        d.appendChild(img);
+        if (!tile.faceUp) d.className += ' back';
+        var isTop = (G.topIndex(game.columns[col]) === row) && tile.faceUp;
+        if (isTop) d.className += ' top';
+        if (selected && selected.col === col && selected.row === row) d.className += ' sel';
+      }
+      frag.appendChild(d);
+    }
+  }
+  el.board.replaceChildren(frag);
+}
+
+/* ===================== 交互 ===================== */
+function afterMove(msg) {
+  selected = null;
+  var end = G.checkEnd(game);
+  if (end) {
+    if (game.status === 'win' || game.status === 'lose') updateBest();
+    finishedShown = !finishedShown;
+  }
+  save();
+  render();
+  if (msg) toast(msg);
+  if (end) showResult();
+}
+
+function showResult() {
+  el.rTitle.textContent = game.status === 'win' ? '通关！' : '本局结束';
+  el.rScore.textContent = (game.score > 0 ? '+' : '') + game.score;
+  var desc;
+  if (game.status === 'win') {
+    desc = '112 张全部配对完成。';
+  } else {
+    var leftBoard = G.remainingBoardCount(game);
+    desc = '未能消完，剩余 ' + leftBoard + ' 张牌，计 ' + game.score + ' 分。';
+  }
+  el.rDesc.textContent = desc;
+  el.resultModal.classList.add('on');
+}
+
+function tapCell(col, row) {
+  if (!game || game.status !== 'playing') return;
+  var cell = game.columns[col] ? game.columns[col][row] : null;
+
+  if (!cell) {
+    if (game.hand) {
+      if (G.placeHand(game, col, row)) {
+        afterMove('已放下' + (G.canHandMatch(game) ? '' : ''));
+        var m = G.checkEnd(game);
+        if (!m) toast('手牌已放入');
+      }
+    }
+    return;
+  }
+
+  if (!cell.faceUp) return;
+  if (G.topIndex(game.columns[col]) !== row) return;
+
+  // 手牌优先
+  if (game.hand) {
+    if (G.canMatch(game.hand, cell)) {
+      G.removeAt(game, col, row);
+      G.consumeHand(game);
+      game.pairs++;
+      afterMove('配对成功 +1');
+    } else {
+      toast('这张配不上手上的牌');
+    }
+    return;
+  }
+
+  if (selected && selected.col === col && selected.row === row) {
+    selected = null;
+    render();
+    return;
+  }
+
+  if (selected) {
+    var other = game.columns[selected.col] ? game.columns[selected.col][selected.row] : null;
+    if (other && G.canMatch(other, cell)) {
+      G.removeAt(game, selected.col, selected.row);
+      G.removeAt(game, col, row);
+      game.pairs++;
+      afterMove('配对成功 +1');
+      return;
+    }
+  }
+
+  selected = { col: col, row: row };
+  render();
+}
+
+function doDraw() {
+  if (!game || game.status !== 'playing') return;
+  if (game.hand) { toast('先处理手上的牌'); return; }
+  if (!game.pile.length) { toast('牌堆已空'); return; }
+  G.draw(game);
+  selected = null;
+  var can = G.canHandMatch(game);
+  save();
+  render();
+  var end = G.checkEnd(game);
+  if (end) { updateBest(); showResult(); return; }
+  toast(can ? '摸到能配的牌，点明牌消掉' : '配不上，点空位放下');
+}
+
+function newGame() {
+  game = G.createGame();
+  selected = null;
+  finishedShown = false;
+  el.resultModal.classList.remove('on');
+  save();
+  render();
+  toast('新的一局，开始配对吧');
+}
+
+/* ===================== 事件绑定 ===================== */
+el.board.addEventListener('click', function (e) {
+  var node = e.target;
+  while (node && node !== el.board && !node.dataset.col) node = node.parentElement;
+  if (!node || node === el.board) return;
+  tapCell(Number(node.dataset.col), Number(node.dataset.row));
+});
+
+el.btnDraw.addEventListener('click', doDraw);
+el.btnNew.addEventListener('click', function () {
+  if (game.status === 'playing' && G.remainingBoardCount(game) < 112) {
+    if (!confirm('当前这局还没结束，确定重新开始？')) return;
+  }
+  newGame();
+});
+el.btnRules.addEventListener('click', function () { el.rulesModal.classList.add('on'); });
+el.rulesOk.addEventListener('click', function () { el.rulesModal.classList.remove('on'); });
+el.rNew.addEventListener('click', function () {
+  el.resultModal.classList.remove('on');
+  newGame();
+});
+
+/* ===================== 启动 ===================== */
+(function boot() {
+  var saved = loadSave();
+  if (saved && saved.status === 'playing') {
+    game = saved;
+    render();
+    toast('已恢复上次进度');
+  } else {
+    game = G.createGame();
+    save();
+    render();
+    el.rulesModal.classList.add('on');
+  }
+})();
+</script>
+</body>
+</html>
